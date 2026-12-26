@@ -26,6 +26,28 @@ jobs:
               $_.Name -match 'lua_config_convert'
             } |
             Select-Object FullName
+          
+      - name: Fix converter header path
+        shell: pwsh
+        run: |
+          $header = Get-ChildItem upstream -Recurse -Filter ModelInfo.h |
+            Select-Object -First 1
+
+          if (-not $header) {
+            throw "ModelInfo.h was not found in upstream repository"
+          }
+
+          $target = "upstream/CasioEmuMsvc/ModelInfo.h"
+
+          New-Item -ItemType Directory -Force `
+            -Path "upstream/CasioEmuMsvc" | Out-Null
+
+          if ($header.FullName -ne (Resolve-Path $target -ErrorAction SilentlyContinue)) {
+            Copy-Item $header.FullName $target -Force
+          }
+
+          Write-Host "ModelInfo.h is ready"
+
 
       - name: Build converter
         shell: pwsh
