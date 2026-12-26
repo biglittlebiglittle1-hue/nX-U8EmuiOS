@@ -1,0 +1,54 @@
+
+name: Build Casio Lua Converter
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-converter.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout iOS repository
+        uses: actions/checkout@v4
+        with:
+          repository: telecomadm1145/CasioEmuMsvc
+          path: upstream
+
+      - name: Find converter source
+        shell: pwsh
+        run: |
+          Get-ChildItem upstream -Recurse -File |
+            Where-Object {
+              $_.Name -match 'lua_config_convert'
+            } |
+            Select-Object FullName
+
+      - name: Build converter
+        shell: pwsh
+        run: |
+          $cmake = Get-ChildItem upstream -Recurse -Filter CMakeLists.txt |
+            Where-Object {
+              Select-String -Path $_.FullName -Pattern 'lua_config_convert' -Quiet
+            } |
+            Select-Object -First 1
+
+          if (-not $cmake) {
+            throw "Could not find converter CMake project"
+          }
+
+          $dir = Split-Path $cmake.FullName
+          cmake -S $dir -B converter-build
+          cmake --build converter-build --config Release
+
+      - name: Locate executable
+        shell: pwsh
+        run: |
+          Get-ChildItem converter-build -Recurse -File |
+            Where-Object {
+              $_.Name -match 'lua_config_convert.exe'
+            } |
+            Select-Object FullName
