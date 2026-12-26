@@ -27,26 +27,33 @@ jobs:
             } |
             Select-Object FullName
           
-      - name: Fix converter header path
+      
+      - name: Prepare converter dependencies
         shell: pwsh
         run: |
-          $header = Get-ChildItem upstream -Recurse -Filter ModelInfo.h |
-            Select-Object -First 1
+          $root = Resolve-Path "upstream"
+          $headers = Get-ChildItem $root -Recurse -Filter Binary.h
 
-          if (-not $header) {
-            throw "ModelInfo.h was not found in upstream repository"
+          Write-Host "Searching for Binary.h..."
+
+          if (-not $headers) {
+            throw "Binary.h is missing from the upstream checkout"
           }
 
-          $target = "upstream/CasioEmuMsvc/ModelInfo.h"
-
-          New-Item -ItemType Directory -Force `
-            -Path "upstream/CasioEmuMsvc" | Out-Null
-
-          if ($header.FullName -ne (Resolve-Path $target -ErrorAction SilentlyContinue)) {
-            Copy-Item $header.FullName $target -Force
+          $headers | ForEach-Object {
+            Write-Host $_.FullName
           }
 
-          Write-Host "ModelInfo.h is ready"
+          $includeDirs = @(
+            "$root\CasioEmuMsvc",
+            "$root"
+          )
+
+          $flags = ($includeDirs | ForEach-Object {
+            "/I`"$_`""
+          }) -join " "
+
+          "CXXFLAGS=$flags" >> $env:GITHUB_ENV
 
 
       - name: Build converter
