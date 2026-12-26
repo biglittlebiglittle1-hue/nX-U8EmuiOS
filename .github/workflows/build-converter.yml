@@ -28,32 +28,31 @@ jobs:
             Select-Object FullName
           
       
-      - name: Prepare converter dependencies
+  
+      - name: Verify converter source layout
         shell: pwsh
         run: |
-          $root = Resolve-Path "upstream"
-          $headers = Get-ChildItem $root -Recurse -Filter Binary.h
+          $model = "upstream/CasioEmuMsvc/ModelInfo.h"
+          $converter = "upstream/lua_config_convert/lua_config_convert.cpp"
 
-          Write-Host "Searching for Binary.h..."
+          Write-Host "Checking upstream source layout..."
 
-          if (-not $headers) {
-            throw "Binary.h is missing from the upstream checkout"
+          if (!(Test-Path $model)) {
+            throw "Missing: $model"
           }
 
-          $headers | ForEach-Object {
-            Write-Host $_.FullName
+          if (!(Test-Path $converter)) {
+            throw "Missing: $converter"
           }
 
-          $includeDirs = @(
-            "$root\CasioEmuMsvc",
-            "$root"
-          )
+          Write-Host "ModelInfo.h found"
+          Write-Host "Converter source found"
 
-          $flags = ($includeDirs | ForEach-Object {
-            "/I`"$_`""
-          }) -join " "
-
-          "CXXFLAGS=$flags" >> $env:GITHUB_ENV
+          Write-Host "Checking Binary.h dependencies..."
+          Get-ChildItem upstream -Recurse -Filter Binary.h |
+            ForEach-Object {
+              Write-Host $_.FullName
+            }
 
 
       - name: Build converter
@@ -69,7 +68,7 @@ jobs:
             throw "Could not find converter CMake project"
           }
 
-          $dir = Split-Path $cmake.FullName
+          $dir = "upstream/lua_config_convert"
           cmake -S $dir -B converter-build
           cmake --build converter-build --config Release
 
